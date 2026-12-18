@@ -1,0 +1,16 @@
+{
+  "experiment_number": 17,
+  "main_config": "configs/exp16_pretraining.json",
+  "source_checkpoint": "training/runs/exp16_64b_32k/checkpoints/step-000001000.pt",
+  "expected_source_step": 1000,
+  "output_dir": "training/runs/exp17_batch_512k_1m",
+  "batch_tokens": [524288, 1048576],
+  "additional_tokens": 134217728,
+  "micro_batch_size": 4,
+  "activation_checkpointing": false,
+  "learning_rate": 0.0006,
+  "eval_interval_tokens": 33554432,
+  "checkpoint_interval_tokens": 33554432,
+  "keep_checkpoints": 1,
+  "timing_excluded_updates": 1
+}

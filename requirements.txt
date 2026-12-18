@@ -1,0 +1,15 @@
+# Non-NGC Linux environment. Install the CUDA/CPU Torch wheels first:
+# see scripts/README.md, "NGC 아닌 Linux 환경".
+# These pins are an installation baseline, not an NGC checkpoint compatibility
+# guarantee or a fully resolved environment lock.
+torch==2.10.0
+# mup declares torchvision; pin the matching release to retain the chosen Torch.
+torchvision==0.25.0
+mup==1.0.0
+numpy>=1.26,<3
+pandas>=2.2,<3
+seaborn>=0.13,<0.14
+matplotlib>=3.8,<4
+PyYAML>=6,<7
+tqdm>=4.66,<5
+tokenizers>=0.20,<1

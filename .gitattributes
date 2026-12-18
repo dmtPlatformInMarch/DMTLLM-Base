@@ -1,0 +1,4 @@
+# Preserve the exact LF bytes in the YaRN checkpoint compatibility manifest.
+*.py text eol=lf
+model/position.py whitespace=-blank-at-eof
+training/yarn_export.py whitespace=-blank-at-eof

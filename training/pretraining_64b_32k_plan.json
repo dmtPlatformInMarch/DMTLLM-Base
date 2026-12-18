@@ -1,0 +1,670 @@
+{
+  "format": "dmt-pretraining-design",
+  "version": 1,
+  "execution_ready": false,
+  "hardware": {
+    "gpu": "NVIDIA B200",
+    "gpu_count": 1,
+    "vram_gb": 180,
+    "torch_version": "2.10.0a0+b4e4ee81d3.nv25.12"
+  },
+  "budget": {
+    "requested_tokens": 64000000000,
+    "planned_tokens": 64000229376,
+    "total_updates": 488283,
+    "tokens_per_update": 131072,
+    "planning_train_fraction_of_wall_time": 0.8,
+    "full_corpus_is_a_pool": true
+  },
+  "model": {
+    "family_config": "configs/exp11_mup_width_3072.json",
+    "parameters": 3212357280,
+    "family": {
+      "vocab_size": 128128,
+      "n_layers": 28,
+      "head_dim": 128,
+      "query_heads_per_kv_head": 3,
+      "ffn_numerator": 8,
+      "ffn_denominator": 3,
+      "max_seq_len": 32768,
+      "local_window": 2048,
+      "rope_theta": 10000,
+      "rms_norm_eps": 1e-05,
+      "dropout": 0,
+      "pattern": [
+        "local",
+        "local",
+        "local",
+        "global"
+      ],
+      "base_width": 384,
+      "delta_width": 768,
+      "proxy_widths": [
+        384,
+        768,
+        1536
+      ],
+      "target_width": 3072,
+      "readout_mode": "tied",
+      "readout_zero_init": false,
+      "tied_readout_implementation": "output-scaled-v1"
+    },
+    "attention_backend": "flex-lse",
+    "activation_checkpointing": true,
+    "loss_chunk_tokens": 1024,
+    "precision": "bf16",
+    "seed": 42
+  },
+  "optimizer": {
+    "implementation": "hparam_search.mup_utils.build_muadamw",
+    "base_phase_peak_lr": 0.0006,
+    "extension_peak_lr": 6e-05,
+    "output_mult": 0.05,
+    "width_multiplier": 8,
+    "beta1": 0.9,
+    "beta2": 0.95,
+    "eps": 1e-08,
+    "weight_decay_matrices": 0.1,
+    "weight_decay_vectors": 0,
+    "max_grad_norm": 1
+  },
+  "stages": [
+    {
+      "name": "base4k",
+      "requested_tokens": 60000000000,
+      "planned_tokens": 60000043008,
+      "updates": 457764,
+      "sequence_length": 4096,
+      "long_micro_batch_size": 8,
+      "gradient_accumulation_steps": 4,
+      "microbatch_contexts_per_update": [
+        4096,
+        4096,
+        4096,
+        4096
+      ],
+      "short_micro_batch_size": 8,
+      "tokens_per_microbatch": 32768,
+      "tokens_per_update": 131072,
+      "rope": {
+        "type": "standard",
+        "theta": 10000,
+        "original_context_length": 4096,
+        "position_scale": 1
+      },
+      "lr": {
+        "type": "linear-warmup-cosine",
+        "peak_base_lr": 0.0006,
+        "minimum_ratio": 0.1,
+        "warmup_updates": 128
+      },
+      "initialization": "fresh",
+      "long_channel_tokens": 60000043008,
+      "short_channel_tokens": 0
+    },
+    {
+      "name": "extend8k",
+      "requested_tokens": 1000000000,
+      "planned_tokens": 1000079360,
+      "updates": 7630,
+      "sequence_length": 8192,
+      "long_micro_batch_size": 4,
+      "gradient_accumulation_steps": 4,
+      "microbatch_contexts_per_update": [
+        8192,
+        8192,
+        8192,
+        4096
+      ],
+      "short_micro_batch_size": 8,
+      "tokens_per_microbatch": 32768,
+      "tokens_per_update": 131072,
+      "rope": {
+        "type": "linear-position-interpolation",
+        "theta": 10000,
+        "original_context_length": 4096,
+        "position_scale": 2
+      },
+      "lr": {
+        "type": "constant",
+        "peak_base_lr": 6e-05,
+        "minimum_ratio": 1,
+        "warmup_updates": 0
+      },
+      "initialization": "previous stage model + Adam moments; replace stage scheduler only",
+      "long_channel_tokens": 750059520,
+      "short_channel_tokens": 250019840
+    },
+    {
+      "name": "extend16k",
+      "requested_tokens": 1000000000,
+      "planned_tokens": 1000079360,
+      "updates": 7630,
+      "sequence_length": 16384,
+      "long_micro_batch_size": 2,
+      "gradient_accumulation_steps": 4,
+      "microbatch_contexts_per_update": [
+        16384,
+        16384,
+        16384,
+        4096
+      ],
+      "short_micro_batch_size": 8,
+      "tokens_per_microbatch": 32768,
+      "tokens_per_update": 131072,
+      "rope": {
+        "type": "linear-position-interpolation",
+        "theta": 10000,
+        "original_context_length": 4096,
+        "position_scale": 4
+      },
+      "lr": {
+        "type": "constant",
+        "peak_base_lr": 6e-05,
+        "minimum_ratio": 1,
+        "warmup_updates": 0
+      },
+      "initialization": "previous stage model + Adam moments; replace stage scheduler only",
+      "long_channel_tokens": 750059520,
+      "short_channel_tokens": 250019840
+    },
+    {
+      "name": "extend32k",
+      "requested_tokens": 2000000000,
+      "planned_tokens": 2000027648,
+      "updates": 15259,
+      "sequence_length": 32768,
+      "long_micro_batch_size": 1,
+      "gradient_accumulation_steps": 4,
+      "microbatch_contexts_per_update": [
+        32768,
+        32768,
+        32768,
+        4096
+      ],
+      "short_micro_batch_size": 8,
+      "tokens_per_microbatch": 32768,
+      "tokens_per_update": 131072,
+      "rope": {
+        "type": "linear-position-interpolation",
+        "theta": 10000,
+        "original_context_length": 4096,
+        "position_scale": 8
+      },
+      "lr": {
+        "type": "cosine",
+        "peak_base_lr": 6e-05,
+        "minimum_ratio": 0.1,
+        "warmup_updates": 0
+      },
+      "initialization": "previous stage model + Adam moments; replace stage scheduler only",
+      "long_channel_tokens": 1500020736,
+      "short_channel_tokens": 500006912
+    }
+  ],
+  "data": {
+    "dataset_root": "data/corpora/packed/v1",
+    "manifest_sha256": "c4e742a2398724a7ef36128e886acadd92fdbea9d943c55545e92f8e572c4e10",
+    "tokenizer_sha256": "d3c4484862884d96e886d1b2805261df349e5934f0605118f7f126f2bf3736de",
+    "source_train_tokens": 264232902843,
+    "usable_4k_train_tokens": 264232103936,
+    "source_4k_windows": 64509791,
+    "quota_rule": "Largest remainder over 4K group window counts; ties by group name.",
+    "sampler_seed": 42,
+    "base4k_sampler": "stratified-without-replacement-v1",
+    "base4k_order_payload_bytes": 58593792,
+    "extension_short_order_payload_bytes": 976608,
+    "short_channel_selection": "Unused group permutations after the base quotas; no repeated 4K window IDs across these channels.",
+    "long_channel_selection": "Document-contained 8K/16K/32K windows from train indices; eligible capacities and quotas pending audit.",
+    "long_channel_mixture_rule": "Prefer the frozen corpus language mix subject to real long-document availability; record reallocation explicitly.",
+    "cross_stage_long_overlap": "Allowed and counted as training exposures, not unique new source tokens.",
+    "groups": {
+      "ar": {
+        "source_tokens": 14985143893,
+        "source_4k_windows": 3658472,
+        "base4k_target_windows": 830741,
+        "base4k_target_tokens": 3402715136,
+        "extension_short_target_windows": 13846,
+        "extension_short_target_tokens": 56713216
+      },
+      "build-cmake": {
+        "source_tokens": 59922817,
+        "source_4k_windows": 14629,
+        "base4k_target_windows": 3322,
+        "base4k_target_tokens": 13606912,
+        "extension_short_target_windows": 55,
+        "extension_short_target_tokens": 225280
+      },
+      "build-dockerfile": {
+        "source_tokens": 69921841,
+        "source_4k_windows": 17070,
+        "base4k_target_windows": 3876,
+        "base4k_target_tokens": 15876096,
+        "extension_short_target_windows": 65,
+        "extension_short_target_tokens": 266240
+      },
+      "build-makefile": {
+        "source_tokens": 19972575,
+        "source_4k_windows": 4876,
+        "base4k_target_windows": 1107,
+        "base4k_target_tokens": 4534272,
+        "extension_short_target_windows": 18,
+        "extension_short_target_tokens": 73728
+      },
+      "code-c": {
+        "source_tokens": 349703480,
+        "source_4k_windows": 85376,
+        "base4k_target_windows": 19387,
+        "base4k_target_tokens": 79409152,
+        "extension_short_target_windows": 323,
+        "extension_short_target_tokens": 1323008
+      },
+      "code-cpp": {
+        "source_tokens": 799380542,
+        "source_4k_windows": 195161,
+        "base4k_target_windows": 44316,
+        "base4k_target_tokens": 181518336,
+        "extension_short_target_windows": 739,
+        "extension_short_target_tokens": 3026944
+      },
+      "code-csharp": {
+        "source_tokens": 549509524,
+        "source_4k_windows": 134156,
+        "base4k_target_windows": 30463,
+        "base4k_target_tokens": 124776448,
+        "extension_short_target_windows": 508,
+        "extension_short_target_tokens": 2080768
+      },
+      "code-go": {
+        "source_tokens": 499649339,
+        "source_4k_windows": 121984,
+        "base4k_target_windows": 27699,
+        "base4k_target_tokens": 113455104,
+        "extension_short_target_windows": 462,
+        "extension_short_target_tokens": 1892352
+      },
+      "code-java": {
+        "source_tokens": 1048939548,
+        "source_4k_windows": 256088,
+        "base4k_target_windows": 58151,
+        "base4k_target_tokens": 238186496,
+        "extension_short_target_windows": 969,
+        "extension_short_target_tokens": 3969024
+      },
+      "code-javascript": {
+        "source_tokens": 1049089620,
+        "source_4k_windows": 256124,
+        "base4k_target_windows": 58159,
+        "base4k_target_tokens": 238219264,
+        "extension_short_target_windows": 969,
+        "extension_short_target_tokens": 3969024
+      },
+      "code-php": {
+        "source_tokens": 299722611,
+        "source_4k_windows": 73174,
+        "base4k_target_windows": 16616,
+        "base4k_target_tokens": 68059136,
+        "extension_short_target_windows": 277,
+        "extension_short_target_tokens": 1134592
+      },
+      "code-python": {
+        "source_tokens": 2297475849,
+        "source_4k_windows": 560905,
+        "base4k_target_windows": 127367,
+        "base4k_target_tokens": 521695232,
+        "extension_short_target_windows": 2123,
+        "extension_short_target_tokens": 8695808
+      },
+      "code-ruby": {
+        "source_tokens": 149868873,
+        "source_4k_windows": 36589,
+        "base4k_target_windows": 8308,
+        "base4k_target_tokens": 34029568,
+        "extension_short_target_windows": 139,
+        "extension_short_target_tokens": 569344
+      },
+      "code-rust": {
+        "source_tokens": 449492852,
+        "source_4k_windows": 109739,
+        "base4k_target_windows": 24919,
+        "base4k_target_tokens": 102068224,
+        "extension_short_target_windows": 415,
+        "extension_short_target_tokens": 1699840
+      },
+      "code-shell": {
+        "source_tokens": 249722705,
+        "source_4k_windows": 60967,
+        "base4k_target_windows": 13844,
+        "base4k_target_tokens": 56705024,
+        "extension_short_target_windows": 231,
+        "extension_short_target_tokens": 946176
+      },
+      "code-sql": {
+        "source_tokens": 249901777,
+        "source_4k_windows": 61011,
+        "base4k_target_windows": 13854,
+        "base4k_target_tokens": 56745984,
+        "extension_short_target_windows": 231,
+        "extension_short_target_tokens": 946176
+      },
+      "code-typescript": {
+        "source_tokens": 1198740706,
+        "source_4k_windows": 292660,
+        "base4k_target_windows": 66455,
+        "base4k_target_tokens": 272199680,
+        "extension_short_target_windows": 1108,
+        "extension_short_target_tokens": 4538368
+      },
+      "config-json": {
+        "source_tokens": 29963980,
+        "source_4k_windows": 7315,
+        "base4k_target_windows": 1661,
+        "base4k_target_tokens": 6803456,
+        "extension_short_target_windows": 28,
+        "extension_short_target_tokens": 114688
+      },
+      "config-protobuf": {
+        "source_tokens": 19984460,
+        "source_4k_windows": 4879,
+        "base4k_target_windows": 1108,
+        "base4k_target_tokens": 4538368,
+        "extension_short_target_windows": 18,
+        "extension_short_target_tokens": 73728
+      },
+      "config-yaml": {
+        "source_tokens": 49936163,
+        "source_4k_windows": 12191,
+        "base4k_target_windows": 2768,
+        "base4k_target_tokens": 11337728,
+        "extension_short_target_windows": 46,
+        "extension_short_target_tokens": 188416
+      },
+      "de": {
+        "source_tokens": 9990008447,
+        "source_4k_windows": 2438960,
+        "base4k_target_windows": 553823,
+        "base4k_target_tokens": 2268459008,
+        "extension_short_target_windows": 9231,
+        "extension_short_target_tokens": 37810176
+      },
+      "docs-jupyter": {
+        "source_tokens": 199806278,
+        "source_4k_windows": 48780,
+        "base4k_target_windows": 11077,
+        "base4k_target_tokens": 45371392,
+        "extension_short_target_windows": 185,
+        "extension_short_target_tokens": 757760
+      },
+      "docs-markdown": {
+        "source_tokens": 249828650,
+        "source_4k_windows": 60993,
+        "base4k_target_windows": 13850,
+        "base4k_target_tokens": 56729600,
+        "extension_short_target_windows": 231,
+        "extension_short_target_tokens": 946176
+      },
+      "en": {
+        "source_tokens": 42957424639,
+        "source_4k_windows": 10487625,
+        "base4k_target_windows": 2381459,
+        "base4k_target_tokens": 9754456064,
+        "extension_short_target_windows": 39693,
+        "extension_short_target_tokens": 162582528
+      },
+      "en-edu": {
+        "source_tokens": 11988051468,
+        "source_4k_windows": 2926762,
+        "base4k_target_windows": 664589,
+        "base4k_target_tokens": 2722156544,
+        "extension_short_target_windows": 11077,
+        "extension_short_target_tokens": 45371392
+      },
+      "es": {
+        "source_tokens": 16983021592,
+        "source_4k_windows": 4146234,
+        "base4k_target_windows": 941499,
+        "base4k_target_tokens": 3856379904,
+        "extension_short_target_windows": 15692,
+        "extension_short_target_tokens": 64274432
+      },
+      "fr": {
+        "source_tokens": 12987013062,
+        "source_4k_windows": 3170648,
+        "base4k_target_windows": 719969,
+        "base4k_target_tokens": 2948993024,
+        "extension_short_target_windows": 12000,
+        "extension_short_target_tokens": 49152000
+      },
+      "git-commits": {
+        "source_tokens": 99895415,
+        "source_4k_windows": 24388,
+        "base4k_target_windows": 5538,
+        "base4k_target_tokens": 22683648,
+        "extension_short_target_windows": 92,
+        "extension_short_target_tokens": 376832
+      },
+      "hi": {
+        "source_tokens": 9989788072,
+        "source_4k_windows": 2438906,
+        "base4k_target_windows": 553810,
+        "base4k_target_tokens": 2268405760,
+        "extension_short_target_windows": 9231,
+        "extension_short_target_tokens": 37810176
+      },
+      "id": {
+        "source_tokens": 5993959111,
+        "source_4k_windows": 1463366,
+        "base4k_target_windows": 332291,
+        "base4k_target_tokens": 1361063936,
+        "extension_short_target_windows": 5538,
+        "extension_short_target_tokens": 22683648
+      },
+      "it": {
+        "source_tokens": 6992917428,
+        "source_4k_windows": 1707250,
+        "base4k_target_windows": 387671,
+        "base4k_target_tokens": 1587900416,
+        "extension_short_target_windows": 6462,
+        "extension_short_target_tokens": 26468352
+      },
+      "ja": {
+        "source_tokens": 19980332539,
+        "source_4k_windows": 4878000,
+        "base4k_target_windows": 1107663,
+        "base4k_target_tokens": 4536987648,
+        "extension_short_target_windows": 18462,
+        "extension_short_target_tokens": 75620352
+      },
+      "ko": {
+        "source_tokens": 34964968845,
+        "source_4k_windows": 8536348,
+        "base4k_target_windows": 1938376,
+        "base4k_target_tokens": 7939588096,
+        "extension_short_target_windows": 32308,
+        "extension_short_target_tokens": 132333568
+      },
+      "pt": {
+        "source_tokens": 11988527864,
+        "source_4k_windows": 2926877,
+        "base4k_target_windows": 664616,
+        "base4k_target_tokens": 2722267136,
+        "extension_short_target_windows": 11077,
+        "extension_short_target_tokens": 45371392
+      },
+      "ru": {
+        "source_tokens": 7991631604,
+        "source_4k_windows": 1951075,
+        "base4k_target_windows": 443037,
+        "base4k_target_tokens": 1814679552,
+        "extension_short_target_windows": 7384,
+        "extension_short_target_tokens": 30244864
+      },
+      "supp-finemath-en": {
+        "source_tokens": 1535621262,
+        "source_4k_windows": 374906,
+        "base4k_target_windows": 85131,
+        "base4k_target_tokens": 348696576,
+        "extension_short_target_windows": 1419,
+        "extension_short_target_tokens": 5812224
+      },
+      "supp-finepdfs-en": {
+        "source_tokens": 2447341227,
+        "source_4k_windows": 597492,
+        "base4k_target_windows": 135674,
+        "base4k_target_tokens": 555720704,
+        "extension_short_target_windows": 2261,
+        "extension_short_target_tokens": 9261056
+      },
+      "supp-finepdfs-ja": {
+        "source_tokens": 2168507646,
+        "source_4k_windows": 529418,
+        "base4k_target_windows": 120217,
+        "base4k_target_tokens": 492408832,
+        "extension_short_target_windows": 2004,
+        "extension_short_target_tokens": 8208384
+      },
+      "supp-finepdfs-ko": {
+        "source_tokens": 1339312529,
+        "source_4k_windows": 326978,
+        "base4k_target_windows": 74248,
+        "base4k_target_tokens": 304119808,
+        "extension_short_target_windows": 1238,
+        "extension_short_target_tokens": 5070848
+      },
+      "supp-finepdfs-th": {
+        "source_tokens": 1780188007,
+        "source_4k_windows": 434614,
+        "base4k_target_windows": 98689,
+        "base4k_target_tokens": 404230144,
+        "extension_short_target_windows": 1645,
+        "extension_short_target_tokens": 6737920
+      },
+      "supp-finepdfs-vi": {
+        "source_tokens": 1405993610,
+        "source_4k_windows": 343259,
+        "base4k_target_windows": 77945,
+        "base4k_target_tokens": 319262720,
+        "extension_short_target_windows": 1299,
+        "extension_short_target_tokens": 5320704
+      },
+      "supp-finepdfs-zh": {
+        "source_tokens": 2581099699,
+        "source_4k_windows": 630149,
+        "base4k_target_windows": 143090,
+        "base4k_target_tokens": 586096640,
+        "extension_short_target_windows": 2385,
+        "extension_short_target_tokens": 9768960
+      },
+      "supp-pes2o-en": {
+        "source_tokens": 1225052629,
+        "source_4k_windows": 299083,
+        "base4k_target_windows": 67914,
+        "base4k_target_tokens": 278175744,
+        "extension_short_target_windows": 1132,
+        "extension_short_target_tokens": 4636672
+      },
+      "th": {
+        "source_tokens": 5993951327,
+        "source_4k_windows": 1463360,
+        "base4k_target_windows": 332290,
+        "base4k_target_tokens": 1361059840,
+        "extension_short_target_windows": 5538,
+        "extension_short_target_tokens": 22683648
+      },
+      "vi": {
+        "source_tokens": 5993861029,
+        "source_4k_windows": 1463341,
+        "base4k_target_windows": 332286,
+        "base4k_target_tokens": 1361043456,
+        "extension_short_target_windows": 5538,
+        "extension_short_target_tokens": 22683648
+      },
+      "zh": {
+        "source_tokens": 19978755709,
+        "source_4k_windows": 4877613,
+        "base4k_target_windows": 1107575,
+        "base4k_target_tokens": 4536627200,
+        "extension_short_target_windows": 18460,
+        "extension_short_target_tokens": 75612160
+      }
+    }
+  },
+  "preflight": {
+    "runner": "scripts/run_pretraining_preflight_ngc.sh",
+    "audit_module": "training.long_document_audit",
+    "summary_json": "training/profiles/pretraining_preflight/summary.json",
+    "long_only_lengths": [
+      8192,
+      16384,
+      32768
+    ],
+    "long_only_micro_batch_sizes": [
+      4,
+      2,
+      1
+    ],
+    "accumulation": 4,
+    "warmup_microbatches": 4,
+    "measure_microbatches": 5,
+    "timing_scope": "Memory/throughput only; current unscaled RoPE profiler does not validate extended-context quality.",
+    "also_required": [
+      "Audit train document index lengths and eligible long-window counts.",
+      "Validate positional interpolation and mixed-context gradient accounting.",
+      "Measure the implemented 3-long + 1-short update before final timing approval."
+    ]
+  },
+  "planning": {},
+  "evaluation": {
+    "train_log_interval_updates": 10,
+    "overall_interval_updates": 2000,
+    "overall_4k_tokens": 1048576,
+    "validation_seed": 10042,
+    "fixed_unique_validation_ids": true,
+    "group_interval_updates": 10000,
+    "group_tokens_cap": 131072,
+    "cap_group_tokens_at_available_unique_windows": true,
+    "stage_boundaries": [
+      "4K anchor loss per language/domain",
+      "Current-length long-document loss",
+      "Actual generation/passkey at multiple insertion positions"
+    ],
+    "final_context_lengths": [
+      4096,
+      8192,
+      16384,
+      32768
+    ],
+    "final_32k_claim_requires_measured_quality": true
+  },
+  "checkpoint": {
+    "interval_updates": 1000,
+    "keep_full_checkpoints": 2,
+    "save_on": [
+      "graceful stop",
+      "stage completion",
+      "budget completion"
+    ],
+    "sampler_state": [
+      "order_sha256",
+      "committed_next_sample_by_channel",
+      "manifest_sha256",
+      "sampler_version",
+      "stage_id",
+      "stage_update",
+      "global_update"
+    ],
+    "transition_policy": "Explicit next-stage initialization preserving model and Adam moments; ordinary strict resume never changes stage configuration.",
+    "model_only_precision": "bf16",
+    "suggested_additional_disk_gb": 250
+  },
+  "initial_main_run_checkpoint_update": 1000,
+  "required_implementation": [
+    "Persist quota-balanced no-replacement 4K orders and document-contained long-window orders.",
+    "Add linear position interpolation with fixed stage scaling and matching inference metadata.",
+    "Add the fixed 3-long/1-short microbatch schedule and explicit state-preserving stage transitions.",
+    "Save committed channel cursors and all RNG state; prefetch must not advance the saved cursor.",
+    "Cap fixed group validation by unique windows and add short/long evaluations.",
+    "Export/generate with output scaling, learned sinks, positional scaling and tokenizer metadata.",
+    "Validate quota/cursor continuity, PI reference parity, 32K causal/local boundaries and export parity."
+  ]
+}

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="330" viewBox="0 0 980 330" role="img" aria-labelledby="title desc">
+  <title id="title">zero-value sink의 LSE gate 계산</title>
+  <desc id="desc">실제 Q K V의 causal 또는 local FlexAttention은 일반 출력 A와 실제 key score의 logsumexp인 LSE를 반환합니다. LSE와 각 Query head의 learnable sink logit s로 gate를 구해 A와 곱한 뒤 output projection에 전달합니다.</desc>
+  <style>
+    :root{color-scheme:light dark;--bg:#fff;--ink:#253248;--muted:#69778c;--border:#e2e7ef;--surface:#f5f7fa;--accent:#4263eb;--soft:#eef2ff;--teal:#14857c;--tealsoft:#edf7f5}
+    @media(prefers-color-scheme:dark){:root{--bg:#1b212c;--ink:#e2e8f2;--muted:#9aa9bf;--border:#354155;--surface:#232c3a;--accent:#91a7ff;--soft:#293452;--teal:#63c6b9;--tealsoft:#233c3d}}
+    text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",sans-serif;fill:var(--ink);font-size:16px}.sub{font-size:13px;fill:var(--muted)}.label{font-weight:600}.accent{fill:var(--accent)}
+    .box{fill:var(--surface);stroke:var(--border)}.arrow{fill:none;stroke:var(--muted);stroke-width:1.6;marker-end:url(#arrow)}
+  </style>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="var(--muted)" stroke-width="1.5"/></marker></defs>
+  <path fill="var(--bg)" d="M0 0h980v330H0z"/>
+  <text x="32" y="38" class="label">실제 계산 경로 · LSE gate</text>
+  <rect x="32" y="75" width="156" height="76" rx="10" class="box"/>
+  <text x="110" y="106" text-anchor="middle" class="label">실제 Q · K · V</text>
+  <text x="110" y="130" text-anchor="middle" class="sub">Q·K에 RoPE / YaRN</text>
+  <path d="M188 113h32" class="arrow"/>
+  <rect x="226" y="75" width="210" height="76" rx="10" class="box"/>
+  <text x="331" y="106" text-anchor="middle" class="label">FlexAttention</text>
+  <text x="331" y="130" text-anchor="middle" class="sub">GQA · causal / local mask</text>
+  <path d="M436 100h305v46" class="arrow"/>
+  <text x="587" y="88" text-anchor="middle" class="label accent">일반 attention 출력 A</text>
+  <path d="M436 130h52v88h36" class="arrow"/>
+  <text x="455" y="193" class="sub">LSE</text>
+  <rect x="226" y="210" width="210" height="68" rx="10" class="box"/>
+  <text x="331" y="237" text-anchor="middle" class="label">Learnable sink logit s</text>
+  <text x="331" y="259" text-anchor="middle" class="sub">Query head마다 1개</text>
+  <path d="M436 247h88" class="arrow"/>
+  <rect x="530" y="200" width="245" height="80" rx="10" fill="var(--soft)" stroke="var(--accent)"/>
+  <text x="652" y="224" text-anchor="middle" class="label accent">FP32 gate</text>
+  <text x="652" y="248" text-anchor="middle">exp(−softplus(s − LSE))</text>
+  <text x="652" y="269" text-anchor="middle" class="sub">LSE와 sink의 gradient 유지</text>
+  <path d="M741 200v-15" class="arrow"/>
+  <circle cx="741" cy="166" r="15" fill="var(--tealsoft)" stroke="var(--teal)"/>
+  <text x="741" y="172" text-anchor="middle" fill="var(--teal)">×</text>
+  <path d="M757 166h34" class="arrow"/>
+  <rect x="797" y="130" width="151" height="74" rx="10" fill="var(--tealsoft)" stroke="var(--teal)"/>
+  <text x="872" y="158" text-anchor="middle" class="label">A × gate</text>
+  <text x="872" y="182" text-anchor="middle" class="sub">출력 projection으로</text>
+  <text x="32" y="312" class="sub">zero-value: sink가 직접 더하는 내용은 0 · 실제 입력 token ID나 학습 가능한 value vector를 추가하지 않습니다.</text>
+</svg>

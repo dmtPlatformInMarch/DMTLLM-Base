@@ -1,0 +1,5 @@
+# httpx2 passes output_buffer_limit when decoding Brotli-compressed Hub responses.
+Brotli>=1.2.1
+lm_eval[ruler]==0.4.12
+transformers>=4.46,<5
+nltk>=3.9.1

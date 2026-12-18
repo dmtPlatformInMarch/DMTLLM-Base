@@ -1,0 +1,83 @@
+{
+  "experiment_number": 9,
+  "family": {
+    "vocab_size": 128128,
+    "n_layers": 28,
+    "head_dim": 128,
+    "query_heads_per_kv_head": 3,
+    "ffn_numerator": 8,
+    "ffn_denominator": 3,
+    "max_seq_len": 32768,
+    "local_window": 2048,
+    "rope_theta": 10000.0,
+    "rms_norm_eps": 1e-05,
+    "dropout": 0.0,
+    "pattern": [
+      "local",
+      "local",
+      "local",
+      "global"
+    ],
+    "base_width": 384,
+    "delta_width": 768,
+    "proxy_widths": [
+      384,
+      768,
+      1536
+    ],
+    "target_width": 3072,
+    "readout_mode": "tied",
+    "readout_zero_init": false,
+    "tied_readout_implementation": "output-scaled-v1"
+  },
+  "search": {
+    "learning_rates": [
+      0.0006,
+      0.0003
+    ],
+    "weight_decays": [
+      0.1
+    ],
+    "init_mults": [
+      1.0
+    ],
+    "input_mults": [
+      1.0
+    ],
+    "attn_mults": [
+      1.0
+    ],
+    "output_mults": [
+      0.05,
+      0.075
+    ],
+    "lr_output_pairs": [
+      [
+        0.0006,
+        0.05
+      ],
+      [
+        0.0003,
+        0.075
+      ]
+    ],
+    "train_widths": [
+      1536
+    ],
+    "steps": 10000,
+    "warmup_steps": 1000,
+    "eval_interval": 500,
+    "eval_batches": 64,
+    "batch_size": 4,
+    "sequence_length": 512,
+    "beta1": 0.9,
+    "beta2": 0.95,
+    "eps": 1e-08,
+    "seed": 42,
+    "seeds": [
+      43,
+      44
+    ],
+    "validation_seed": 10042
+  }
+}

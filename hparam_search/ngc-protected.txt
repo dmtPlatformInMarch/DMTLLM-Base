@@ -1,0 +1,6 @@
+# These packages are supplied by the NVIDIA NGC PyTorch container.
+# Keep them out of uv's dependency resolution so a PyPI wheel cannot shadow
+# the CUDA-matched system installation inside a --system-site-packages venv.
+torch
+torchvision
+torchaudio

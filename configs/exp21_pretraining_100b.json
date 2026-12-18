@@ -1,0 +1,21 @@
+{
+  "experiment_number": 21,
+  "design_plan": "training/pretraining_exp21_100b_32k_plan.json",
+  "reference_config": "configs/exp21_pretraining_100b_reference.json",
+  "dataset_root": "data/corpora/packed/v1",
+  "prepared_root": "training/artifacts/exp21_100b_32k",
+  "output_dir": "training/runs/exp21_100b_32k",
+  "data_percent": null,
+  "seed": 42,
+  "validation_seed": 10042,
+  "log_interval": 1,
+  "eval_interval": 256,
+  "group_eval_interval": 1024,
+  "eval_tokens": 1048576,
+  "group_eval_tokens": 131072,
+  "long_eval_tokens": 1048576,
+  "checkpoint_interval": 256,
+  "keep_checkpoints": 5,
+  "export_stages": true,
+  "data_reference_config": "configs/exp15_b200_lse_mb8_chunk1024_pilot.json"
+}

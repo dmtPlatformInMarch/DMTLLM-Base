@@ -1,0 +1,4 @@
+# Non-NGC training dependencies plus monitoring/API tests and W&B bridge tests.
+-r requirements.txt
+-r requirements-wandb.txt
+-r monitoring/requirements-dev.txt

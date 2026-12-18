@@ -1,0 +1,3 @@
+# Install only on the isolated CPU scorer.
+evalplus==0.3.1
+transformers>=4.46,<5

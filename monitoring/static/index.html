@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>DMTLLM · 학습 모니터</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>DMTLLM <span>/ Training diagnostics</span></h1>
+    <div class="topbar-actions">
+      <span id="demo-badge" class="demo-badge" hidden>DEMO · 예시 데이터</span>
+      <a class="docs-link" href="/docs"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 4.5C7 2.5 4 3 2 3.5v12c3-1 5-1 8 1.5 3-2.5 5-2.5 8-1.5v-12c-2-.5-5-1-8 1Z"/><path d="M10 4.5V17"/></svg><span>Docs<span class="docs-link-caption">모델 · 학습 가이드</span></span><span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main>
+    <section class="toolbar" aria-label="표시 설정">
+      <label>단계<select id="stage"><option value="">모든 단계</option></select></label>
+      <label>X축<select id="axis"><option value="step">학습 step</option><option value="tokens">누적 토큰</option></select></label>
+      <label>갱신 주기<select id="interval"><option value="20">20초</option><option value="30">30초</option><option value="60">60초</option><option value="0">수동</option></select></label>
+      <button id="refresh" class="refresh-button" title="지금 새로고침">새로고침</button>
+    </section>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <div id="empty" class="empty-state" hidden><h2 id="empty-title">현재 진행 중인 학습이 없습니다.</h2><p id="empty-description">학습이 시작되면 자동으로 연결합니다. 중단되거나 완료된 실행의 과거 기록은 표시하지 않습니다.</p></div>
+    <div id="dashboard" hidden>
+      <section class="summary-grid" aria-label="학습 요약">
+        <article class="summary-card progress-card"><div class="card-caption">전체 진행률 <span id="status" class="status-chip">—</span></div><div id="progress-value" class="main-value">—</div><div class="progress-track"><div id="progress-fill"></div></div><div id="progress-detail" class="card-detail">—</div></article>
+        <article class="summary-card"><div class="card-caption">누적 학습 토큰</div><div id="tokens-value" class="main-value">—</div><div id="tokens-detail" class="card-detail">—</div></article>
+        <article class="summary-card"><div class="card-caption">최근 Train loss</div><div id="train-value" class="main-value">—</div><div id="train-detail" class="card-detail">—</div></article>
+        <article class="summary-card"><div class="card-caption">최근 4K Validation loss</div><div id="validation-value" class="main-value accent-value">—</div><div id="validation-detail" class="card-detail">—</div></article>
+        <article class="summary-card"><div class="card-caption">최근 처리량 <span class="small-label">train</span></div><div class="value-with-unit"><span id="speed-value" class="main-value">—</span><span>tok/s</span></div><div id="speed-detail" class="card-detail">최근 최대 50개 기록 기준</div></article>
+      </section>
+      <section class="context-schedule" aria-label="Context 확장 단계"><div class="section-title"><span>Context schedule</span><span id="stage-detail">—</span></div><div id="stages" class="stage-grid"></div></section>
+      <div class="section-bar"><div class="tabs" role="tablist" aria-label="대시보드 화면"><button id="tab-overview" role="tab" aria-selected="true" aria-controls="overview" data-tab="overview" class="active">전체 현황</button><button id="tab-quality" role="tab" aria-selected="false" aria-controls="quality" data-tab="quality">언어별 평가</button><button id="tab-health" role="tab" aria-selected="false" aria-controls="health" data-tab="health">학습 · 운영 상태</button></div><div class="range-tools"><span id="range-label">전체 구간</span><button id="reset-range" class="text-button">범위 초기화</button></div></div>
+      <section id="overview" role="tabpanel" aria-labelledby="tab-overview">
+        <div class="chart-grid">
+          <article class="panel"><div class="panel-head"><div><h2>Train / loss</h2><p>Cross entropy · 원본과 이동평균</p></div><label class="compact-label">이동평균<select id="smooth"><option value="0">끄기</option><option value="10">10개 기록</option><option value="20" selected>20개 기록</option><option value="50">50개 기록</option></select></label></div><div id="chart-train" class="chart"></div></article>
+          <article class="panel"><div class="panel-head"><div><h2>Validation / loss · 4K</h2><p>고정 평가 · 단계별 RoPE 설정 상이</p></div></div><div id="chart-validation" class="chart"></div></article>
+          <article class="panel"><div class="panel-head"><div><h2>Validation / loss · long context</h2><p>선택한 context의 실제 평가 기록</p></div><label class="compact-label">Context<select id="long-context"><option value="8192">8K</option><option value="16384">16K</option><option value="32768">32K</option></select></label></div><div id="chart-long" class="chart"></div></article>
+          <article class="panel"><div class="panel-head"><div><h2>Train / throughput</h2><p>Train update 기준 · 평가·저장 시간 제외</p></div><span class="tag">tok/s</span></div><div id="chart-speed" class="chart"></div></article>
+        </div>
+      </section>
+      <section id="quality" role="tabpanel" aria-labelledby="tab-quality" hidden>
+        <div class="quality-controls"><div><h2>언어 · 코드 그룹별 평가</h2></div><label>평가 Context<select id="group-context"><option value="4096">4K</option></select></label><label>그룹<select id="group"><option value="ko">ko</option></select></label></div>
+        <article class="panel"><div class="panel-head"><div><h2 id="group-title">그룹별 Validation loss</h2><p>각 점은 실제 평가 시점의 loss입니다.</p></div></div><div id="chart-group" class="chart"></div></article>
+        <article class="panel table-panel"><div class="panel-head"><div><h2>최근 그룹별 평가</h2><p>변화량은 동일 단계·context의 이전 평가와 비교합니다. 언어 간 loss의 절댓값은 직접적인 성능 순위가 아닙니다.</p></div></div><div class="table-scroll"><table><thead><tr><th>그룹</th><th>단계</th><th class="numeric">Loss</th><th class="numeric">이전 대비</th><th class="numeric">평가 step</th><th class="numeric">평가 토큰</th></tr></thead><tbody id="group-table"></tbody></table></div></article>
+      </section>
+      <section id="health" role="tabpanel" aria-labelledby="tab-health" hidden>
+        <div class="chart-grid">
+          <article class="panel"><div class="panel-head"><div><h2>Learning rate</h2><p>Base LR · μP parameter group별 실제 LR</p></div></div><div id="chart-lr" class="chart"></div></article>
+          <article class="panel"><div class="panel-head"><div><h2>Gradient norm · pre-clip</h2><p>점선: 설정된 clipping 기준</p></div></div><div id="chart-grad" class="chart"></div></article>
+          <article class="panel"><div class="panel-head"><div><h2>Sink logits · min / max</h2><p>전체 head의 범위 · 음수 허용</p></div></div><div id="chart-sink" class="chart"></div></article>
+          <article class="panel"><div class="panel-head"><div><h2>Sink gradient norm · post-clip</h2><p>전체 sink parameter의 gradient norm</p></div></div><div id="chart-sink-grad" class="chart"></div></article>
+          <article class="panel"><div class="panel-head"><div><h2>Peak GPU memory</h2><p>현재 프로세스 시작 이후 최대값 · 실시간 사용량 아님</p></div><span class="tag">GB · 10⁹ bytes</span></div><div id="chart-memory" class="chart"></div></article>
+          <article class="panel checkpoint-panel"><div class="panel-head"><div><h2>Checkpoint / 실행 상태</h2><p>저장된 메타데이터 기준</p></div></div><dl id="checkpoint-details" class="details-list"></dl><div id="archives" class="archives"></div><p id="last-error" class="error-detail" hidden></p></article>
+        </div>
+      </section>
+      <footer><span id="freshness">로그 확인 중…</span><span>드래그: 구간 확대 · 더블클릭: 범위 초기화</span></footer>
+    </div>
+  </main>
+</body>
+</html>

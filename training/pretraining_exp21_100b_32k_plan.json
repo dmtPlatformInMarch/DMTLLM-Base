@@ -1,0 +1,632 @@
+{
+  "format": "dmt-final-pretraining-design",
+  "version": 1,
+  "execution_ready": false,
+  "hardware": {
+    "gpu": "NVIDIA B200",
+    "gpu_count": 1,
+    "vram_gb": 180,
+    "torch_version": "2.10.0a0+b4e4ee81d3.nv25.12"
+  },
+  "budget": {
+    "requested_tokens": 100000000000,
+    "planned_tokens": 99999547392,
+    "total_updates": 95367,
+    "tokens_per_update": 1048576,
+    "rounding": "floor total to complete updates; largest remainder over 77:4:6:13 stage weights",
+    "planning_train_fraction_of_wall_time": 0.8,
+    "full_corpus_is_a_pool": true
+  },
+  "model": {
+    "family_config": "configs/exp11_mup_width_3072.json",
+    "parameters": 3212357280,
+    "family": {
+      "vocab_size": 128128,
+      "n_layers": 28,
+      "head_dim": 128,
+      "query_heads_per_kv_head": 3,
+      "ffn_numerator": 8,
+      "ffn_denominator": 3,
+      "max_seq_len": 32768,
+      "local_window": 2048,
+      "rope_theta": 10000,
+      "rms_norm_eps": 1e-05,
+      "dropout": 0,
+      "pattern": [
+        "local",
+        "local",
+        "local",
+        "global"
+      ],
+      "base_width": 384,
+      "delta_width": 768,
+      "proxy_widths": [
+        384,
+        768,
+        1536
+      ],
+      "target_width": 3072,
+      "readout_mode": "tied",
+      "readout_zero_init": false,
+      "tied_readout_implementation": "output-scaled-v1"
+    },
+    "attention_backend": "flex-lse",
+    "activation_checkpointing": false,
+    "loss_chunk_tokens": 1024,
+    "precision": "bf16",
+    "seed": 42
+  },
+  "optimizer": {
+    "implementation": "hparam_search.mup_utils.build_muadamw + embedding decay override",
+    "base_phase_peak_lr": 0.001,
+    "extension_peak_lr": 0.0001,
+    "output_mult": 0.05,
+    "width_multiplier": 8,
+    "beta1": 0.9,
+    "beta2": 0.95,
+    "eps": 1e-08,
+    "weight_decay_matrices": 0.1,
+    "embedding_weight_decay": 0.0,
+    "weight_decay_vectors": 0.0,
+    "max_grad_norm": 1.0
+  },
+  "stages": [
+    {
+      "name": "base4k",
+      "requested_tokens": 77000000000,
+      "planned_tokens": 76999032832,
+      "updates": 73432,
+      "sequence_length": 4096,
+      "long_micro_batch_size": 4,
+      "short_micro_batch_size": 4,
+      "cycles_per_update": 64,
+      "microbatch_pattern": [
+        {
+          "channel": "base4k",
+          "batch_size": 4,
+          "repeat": 1
+        }
+      ],
+      "gradient_accumulation_steps": 64,
+      "activation_checkpointing": false,
+      "long_channel_tokens": 76999032832,
+      "short_channel_tokens": 0,
+      "rope": {
+        "type": "standard",
+        "theta": 10000,
+        "original_context_length": 4096,
+        "position_scale": 1
+      },
+      "lr": {
+        "type": "linear-warmup-cosine",
+        "peak_base_lr": 0.001,
+        "minimum_ratio": 0.1,
+        "warmup_updates": 1024
+      }
+    },
+    {
+      "name": "extend8k",
+      "requested_tokens": 4000000000,
+      "planned_tokens": 4000317440,
+      "updates": 3815,
+      "sequence_length": 8192,
+      "long_micro_batch_size": 2,
+      "short_micro_batch_size": 4,
+      "cycles_per_update": 16,
+      "microbatch_pattern": [
+        {
+          "channel": "long8192",
+          "batch_size": 2,
+          "repeat": 3
+        },
+        {
+          "channel": "short4k",
+          "batch_size": 4,
+          "repeat": 1
+        }
+      ],
+      "gradient_accumulation_steps": 64,
+      "activation_checkpointing": false,
+      "long_channel_tokens": 3000238080,
+      "short_channel_tokens": 1000079360,
+      "rope": {
+        "type": "linear-position-interpolation",
+        "theta": 10000,
+        "original_context_length": 4096,
+        "position_scale": 2
+      },
+      "lr": {
+        "type": "constant",
+        "peak_base_lr": 0.0001,
+        "minimum_ratio": 1,
+        "warmup_updates": 0
+      }
+    },
+    {
+      "name": "extend16k",
+      "requested_tokens": 6000000000,
+      "planned_tokens": 5999951872,
+      "updates": 5722,
+      "sequence_length": 16384,
+      "long_micro_batch_size": 1,
+      "short_micro_batch_size": 4,
+      "cycles_per_update": 16,
+      "microbatch_pattern": [
+        {
+          "channel": "long16384",
+          "batch_size": 1,
+          "repeat": 3
+        },
+        {
+          "channel": "short4k",
+          "batch_size": 4,
+          "repeat": 1
+        }
+      ],
+      "gradient_accumulation_steps": 64,
+      "activation_checkpointing": false,
+      "long_channel_tokens": 4499963904,
+      "short_channel_tokens": 1499987968,
+      "rope": {
+        "type": "linear-position-interpolation",
+        "theta": 10000,
+        "original_context_length": 4096,
+        "position_scale": 4
+      },
+      "lr": {
+        "type": "constant",
+        "peak_base_lr": 0.0001,
+        "minimum_ratio": 1,
+        "warmup_updates": 0
+      }
+    },
+    {
+      "name": "extend32k",
+      "requested_tokens": 13000000000,
+      "planned_tokens": 13000245248,
+      "updates": 12398,
+      "sequence_length": 32768,
+      "long_micro_batch_size": 1,
+      "short_micro_batch_size": 8,
+      "cycles_per_update": 8,
+      "microbatch_pattern": [
+        {
+          "channel": "long32768",
+          "batch_size": 1,
+          "repeat": 3
+        },
+        {
+          "channel": "short4k",
+          "batch_size": 8,
+          "repeat": 1
+        }
+      ],
+      "gradient_accumulation_steps": 32,
+      "activation_checkpointing": true,
+      "long_channel_tokens": 9750183936,
+      "short_channel_tokens": 3250061312,
+      "rope": {
+        "type": "linear-position-interpolation",
+        "theta": 10000,
+        "original_context_length": 4096,
+        "position_scale": 8
+      },
+      "lr": {
+        "type": "cosine",
+        "peak_base_lr": 0.0001,
+        "minimum_ratio": 0.1,
+        "warmup_updates": 0
+      }
+    }
+  ],
+  "data": {
+    "dataset_root": "data/corpora/packed/v1",
+    "manifest_sha256": "c4e742a2398724a7ef36128e886acadd92fdbea9d943c55545e92f8e572c4e10",
+    "tokenizer_sha256": "d3c4484862884d96e886d1b2805261df349e5934f0605118f7f126f2bf3736de",
+    "source_train_tokens": 264232902843,
+    "usable_4k_train_tokens": 264232103936,
+    "source_4k_windows": 64509791,
+    "quota_rule": "Base: largest remainder over source windows; short: over remaining windows.",
+    "sampler_seed": 42,
+    "base4k_sampler": "stratified-without-replacement-v1",
+    "base4k_order_payload_bytes": 75194368,
+    "extension_short_order_payload_bytes": 5615360,
+    "short_channel_selection": "Unused group permutations after the base quotas; no repeated 4K window IDs across these channels.",
+    "long_channel_selection": "Document-contained windows; capacities and redistribution are verified by prepare.",
+    "long_channel_mixture_rule": "Prefer the frozen corpus language mix subject to real long-document availability; record reallocation explicitly.",
+    "cross_stage_long_overlap": "Allowed and counted as training exposures, not unique new source tokens.",
+    "groups": {
+      "ar": {
+        "source_tokens": 14985143893,
+        "source_4k_windows": 3658472,
+        "base4k_target_windows": 1066104,
+        "base4k_target_tokens": 4366761984,
+        "extension_short_target_windows": 79614,
+        "extension_short_target_tokens": 326098944
+      },
+      "build-cmake": {
+        "source_tokens": 59922817,
+        "source_4k_windows": 14629,
+        "base4k_target_windows": 4263,
+        "base4k_target_tokens": 17461248,
+        "extension_short_target_windows": 318,
+        "extension_short_target_tokens": 1302528
+      },
+      "build-dockerfile": {
+        "source_tokens": 69921841,
+        "source_4k_windows": 17070,
+        "base4k_target_windows": 4974,
+        "base4k_target_tokens": 20373504,
+        "extension_short_target_windows": 371,
+        "extension_short_target_tokens": 1519616
+      },
+      "build-makefile": {
+        "source_tokens": 19972575,
+        "source_4k_windows": 4876,
+        "base4k_target_windows": 1421,
+        "base4k_target_tokens": 5820416,
+        "extension_short_target_windows": 106,
+        "extension_short_target_tokens": 434176
+      },
+      "code-c": {
+        "source_tokens": 349703480,
+        "source_4k_windows": 85376,
+        "base4k_target_windows": 24879,
+        "base4k_target_tokens": 101904384,
+        "extension_short_target_windows": 1858,
+        "extension_short_target_tokens": 7610368
+      },
+      "code-cpp": {
+        "source_tokens": 799380542,
+        "source_4k_windows": 195161,
+        "base4k_target_windows": 56871,
+        "base4k_target_tokens": 232943616,
+        "extension_short_target_windows": 4247,
+        "extension_short_target_tokens": 17395712
+      },
+      "code-csharp": {
+        "source_tokens": 549509524,
+        "source_4k_windows": 134156,
+        "base4k_target_windows": 39094,
+        "base4k_target_tokens": 160129024,
+        "extension_short_target_windows": 2919,
+        "extension_short_target_tokens": 11956224
+      },
+      "code-go": {
+        "source_tokens": 499649339,
+        "source_4k_windows": 121984,
+        "base4k_target_windows": 35547,
+        "base4k_target_tokens": 145600512,
+        "extension_short_target_windows": 2655,
+        "extension_short_target_tokens": 10874880
+      },
+      "code-java": {
+        "source_tokens": 1048939548,
+        "source_4k_windows": 256088,
+        "base4k_target_windows": 74626,
+        "base4k_target_tokens": 305668096,
+        "extension_short_target_windows": 5573,
+        "extension_short_target_tokens": 22827008
+      },
+      "code-javascript": {
+        "source_tokens": 1049089620,
+        "source_4k_windows": 256124,
+        "base4k_target_windows": 74636,
+        "base4k_target_tokens": 305709056,
+        "extension_short_target_windows": 5574,
+        "extension_short_target_tokens": 22831104
+      },
+      "code-php": {
+        "source_tokens": 299722611,
+        "source_4k_windows": 73174,
+        "base4k_target_windows": 21323,
+        "base4k_target_tokens": 87339008,
+        "extension_short_target_windows": 1592,
+        "extension_short_target_tokens": 6520832
+      },
+      "code-python": {
+        "source_tokens": 2297475849,
+        "source_4k_windows": 560905,
+        "base4k_target_windows": 163452,
+        "base4k_target_tokens": 669499392,
+        "extension_short_target_windows": 12206,
+        "extension_short_target_tokens": 49995776
+      },
+      "code-ruby": {
+        "source_tokens": 149868873,
+        "source_4k_windows": 36589,
+        "base4k_target_windows": 10662,
+        "base4k_target_tokens": 43671552,
+        "extension_short_target_windows": 796,
+        "extension_short_target_tokens": 3260416
+      },
+      "code-rust": {
+        "source_tokens": 449492852,
+        "source_4k_windows": 109739,
+        "base4k_target_windows": 31979,
+        "base4k_target_tokens": 130985984,
+        "extension_short_target_windows": 2388,
+        "extension_short_target_tokens": 9781248
+      },
+      "code-shell": {
+        "source_tokens": 249722705,
+        "source_4k_windows": 60967,
+        "base4k_target_windows": 17766,
+        "base4k_target_tokens": 72769536,
+        "extension_short_target_windows": 1327,
+        "extension_short_target_tokens": 5435392
+      },
+      "code-sql": {
+        "source_tokens": 249901777,
+        "source_4k_windows": 61011,
+        "base4k_target_windows": 17779,
+        "base4k_target_tokens": 72822784,
+        "extension_short_target_windows": 1328,
+        "extension_short_target_tokens": 5439488
+      },
+      "code-typescript": {
+        "source_tokens": 1198740706,
+        "source_4k_windows": 292660,
+        "base4k_target_windows": 85283,
+        "base4k_target_tokens": 349319168,
+        "extension_short_target_windows": 6369,
+        "extension_short_target_tokens": 26087424
+      },
+      "config-json": {
+        "source_tokens": 29963980,
+        "source_4k_windows": 7315,
+        "base4k_target_windows": 2132,
+        "base4k_target_tokens": 8732672,
+        "extension_short_target_windows": 159,
+        "extension_short_target_tokens": 651264
+      },
+      "config-protobuf": {
+        "source_tokens": 19984460,
+        "source_4k_windows": 4879,
+        "base4k_target_windows": 1422,
+        "base4k_target_tokens": 5824512,
+        "extension_short_target_windows": 106,
+        "extension_short_target_tokens": 434176
+      },
+      "config-yaml": {
+        "source_tokens": 49936163,
+        "source_4k_windows": 12191,
+        "base4k_target_windows": 3553,
+        "base4k_target_tokens": 14553088,
+        "extension_short_target_windows": 265,
+        "extension_short_target_tokens": 1085440
+      },
+      "de": {
+        "source_tokens": 9990008447,
+        "source_4k_windows": 2438960,
+        "base4k_target_windows": 710730,
+        "base4k_target_tokens": 2911150080,
+        "extension_short_target_windows": 53076,
+        "extension_short_target_tokens": 217399296
+      },
+      "docs-jupyter": {
+        "source_tokens": 199806278,
+        "source_4k_windows": 48780,
+        "base4k_target_windows": 14215,
+        "base4k_target_tokens": 58224640,
+        "extension_short_target_windows": 1061,
+        "extension_short_target_tokens": 4345856
+      },
+      "docs-markdown": {
+        "source_tokens": 249828650,
+        "source_4k_windows": 60993,
+        "base4k_target_windows": 17774,
+        "base4k_target_tokens": 72802304,
+        "extension_short_target_windows": 1327,
+        "extension_short_target_tokens": 5435392
+      },
+      "en": {
+        "source_tokens": 42957424639,
+        "source_4k_windows": 10487625,
+        "base4k_target_windows": 3056165,
+        "base4k_target_tokens": 12518051840,
+        "extension_short_target_windows": 228228,
+        "extension_short_target_tokens": 934821888
+      },
+      "en-edu": {
+        "source_tokens": 11988051468,
+        "source_4k_windows": 2926762,
+        "base4k_target_windows": 852878,
+        "base4k_target_tokens": 3493388288,
+        "extension_short_target_windows": 63691,
+        "extension_short_target_tokens": 260878336
+      },
+      "es": {
+        "source_tokens": 16983021592,
+        "source_4k_windows": 4146234,
+        "base4k_target_windows": 1208241,
+        "base4k_target_tokens": 4948955136,
+        "extension_short_target_windows": 90229,
+        "extension_short_target_tokens": 369577984
+      },
+      "fr": {
+        "source_tokens": 12987013062,
+        "source_4k_windows": 3170648,
+        "base4k_target_windows": 923948,
+        "base4k_target_tokens": 3784491008,
+        "extension_short_target_windows": 68999,
+        "extension_short_target_tokens": 282619904
+      },
+      "git-commits": {
+        "source_tokens": 99895415,
+        "source_4k_windows": 24388,
+        "base4k_target_windows": 7107,
+        "base4k_target_tokens": 29110272,
+        "extension_short_target_windows": 531,
+        "extension_short_target_tokens": 2174976
+      },
+      "hi": {
+        "source_tokens": 9989788072,
+        "source_4k_windows": 2438906,
+        "base4k_target_windows": 710714,
+        "base4k_target_tokens": 2911084544,
+        "extension_short_target_windows": 53075,
+        "extension_short_target_tokens": 217395200
+      },
+      "id": {
+        "source_tokens": 5993959111,
+        "source_4k_windows": 1463366,
+        "base4k_target_windows": 426435,
+        "base4k_target_tokens": 1746677760,
+        "extension_short_target_windows": 31845,
+        "extension_short_target_tokens": 130437120
+      },
+      "it": {
+        "source_tokens": 6992917428,
+        "source_4k_windows": 1707250,
+        "base4k_target_windows": 497504,
+        "base4k_target_tokens": 2037776384,
+        "extension_short_target_windows": 37153,
+        "extension_short_target_tokens": 152178688
+      },
+      "ja": {
+        "source_tokens": 19980332539,
+        "source_4k_windows": 4878000,
+        "base4k_target_windows": 1421482,
+        "base4k_target_tokens": 5822390272,
+        "extension_short_target_windows": 106153,
+        "extension_short_target_tokens": 434802688
+      },
+      "ko": {
+        "source_tokens": 34964968845,
+        "source_4k_windows": 8536348,
+        "base4k_target_windows": 2487550,
+        "base4k_target_tokens": 10189004800,
+        "extension_short_target_windows": 185765,
+        "extension_short_target_tokens": 760893440
+      },
+      "pt": {
+        "source_tokens": 11988527864,
+        "source_4k_windows": 2926877,
+        "base4k_target_windows": 852912,
+        "base4k_target_tokens": 3493527552,
+        "extension_short_target_windows": 63694,
+        "extension_short_target_tokens": 260890624
+      },
+      "ru": {
+        "source_tokens": 7991631604,
+        "source_4k_windows": 1951075,
+        "base4k_target_windows": 568556,
+        "base4k_target_tokens": 2328805376,
+        "extension_short_target_windows": 42459,
+        "extension_short_target_tokens": 173912064
+      },
+      "supp-finemath-en": {
+        "source_tokens": 1535621262,
+        "source_4k_windows": 374906,
+        "base4k_target_windows": 109250,
+        "base4k_target_tokens": 447488000,
+        "extension_short_target_windows": 8159,
+        "extension_short_target_tokens": 33419264
+      },
+      "supp-finepdfs-en": {
+        "source_tokens": 2447341227,
+        "source_4k_windows": 597492,
+        "base4k_target_windows": 174113,
+        "base4k_target_tokens": 713166848,
+        "extension_short_target_windows": 13002,
+        "extension_short_target_tokens": 53256192
+      },
+      "supp-finepdfs-ja": {
+        "source_tokens": 2168507646,
+        "source_4k_windows": 529418,
+        "base4k_target_windows": 154276,
+        "base4k_target_tokens": 631914496,
+        "extension_short_target_windows": 11521,
+        "extension_short_target_tokens": 47190016
+      },
+      "supp-finepdfs-ko": {
+        "source_tokens": 1339312529,
+        "source_4k_windows": 326978,
+        "base4k_target_windows": 95284,
+        "base4k_target_tokens": 390283264,
+        "extension_short_target_windows": 7116,
+        "extension_short_target_tokens": 29147136
+      },
+      "supp-finepdfs-th": {
+        "source_tokens": 1780188007,
+        "source_4k_windows": 434614,
+        "base4k_target_windows": 126649,
+        "base4k_target_tokens": 518754304,
+        "extension_short_target_windows": 9458,
+        "extension_short_target_tokens": 38739968
+      },
+      "supp-finepdfs-vi": {
+        "source_tokens": 1405993610,
+        "source_4k_windows": 343259,
+        "base4k_target_windows": 100028,
+        "base4k_target_tokens": 409714688,
+        "extension_short_target_windows": 7470,
+        "extension_short_target_tokens": 30597120
+      },
+      "supp-finepdfs-zh": {
+        "source_tokens": 2581099699,
+        "source_4k_windows": 630149,
+        "base4k_target_windows": 183630,
+        "base4k_target_tokens": 752148480,
+        "extension_short_target_windows": 13713,
+        "extension_short_target_tokens": 56168448
+      },
+      "supp-pes2o-en": {
+        "source_tokens": 1225052629,
+        "source_4k_windows": 299083,
+        "base4k_target_windows": 87155,
+        "base4k_target_tokens": 356986880,
+        "extension_short_target_windows": 6509,
+        "extension_short_target_tokens": 26660864
+      },
+      "th": {
+        "source_tokens": 5993951327,
+        "source_4k_windows": 1463360,
+        "base4k_target_windows": 426433,
+        "base4k_target_tokens": 1746669568,
+        "extension_short_target_windows": 31845,
+        "extension_short_target_tokens": 130437120
+      },
+      "vi": {
+        "source_tokens": 5993861029,
+        "source_4k_windows": 1463341,
+        "base4k_target_windows": 426427,
+        "base4k_target_tokens": 1746644992,
+        "extension_short_target_windows": 31845,
+        "extension_short_target_tokens": 130437120
+      },
+      "zh": {
+        "source_tokens": 19978755709,
+        "source_4k_windows": 4877613,
+        "base4k_target_windows": 1421370,
+        "base4k_target_tokens": 5821931520,
+        "extension_short_target_windows": 106145,
+        "extension_short_target_tokens": 434769920
+      }
+    }
+  },
+  "planning": {},
+  "evaluation": {
+    "train_log_interval_updates": 1,
+    "overall_interval_updates": 256,
+    "overall_4k_tokens": 1048576,
+    "group_interval_updates": 1024,
+    "group_tokens_cap": 131072,
+    "long_eval_tokens": 1048576,
+    "fixed_unique_validation_ids": true,
+    "final_32k_claim_requires_measured_quality": true
+  },
+  "checkpoint": {
+    "interval_updates": 256,
+    "keep_full_checkpoints": 5,
+    "export_stages": true,
+    "save_on": [
+      "graceful stop",
+      "stage completion",
+      "budget completion"
+    ],
+    "suggested_additional_disk_gb": 300
+  },
+  "experiment_number": 21
+}
