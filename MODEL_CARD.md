@@ -38,6 +38,8 @@ tags:
 
 [GitHub · Training, inference, and evaluation code](https://github.com/dmtPlatformInMarch/DMTLLM-Base)
 
+This model is released as part of our research on multilingual language model pretraining.
+
 DMTLLM is a **3.21-billion-parameter multilingual base language model** developed
 by DMT Labs. We pretrained it from scratch on **approximately 100 billion
 target tokens** of text in 15 natural languages and source code. During
